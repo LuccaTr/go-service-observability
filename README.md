@@ -1,24 +1,24 @@
 # go-service-observability
 
-Serviço HTTP pequeno em Go para praticar os fundamentos de **observabilidade** e
-**confiabilidade** que um time de SRE espera de qualquer serviço em produção.
+A small HTTP service in Go built to practice the **observability** and **reliability**
+fundamentals an SRE team expects from any production service.
 
-## O que tem aqui
+## What's inside
 
-| Conceito | Como foi feito |
+| Concept | How it's done |
 |---|---|
-| Liveness probe | `GET /healthz`: o processo está vivo |
-| Readiness probe | `GET /readyz`: retorna 503 durante o startup e o shutdown |
-| Métricas | `GET /metrics` no formato Prometheus (contador, histograma de latência, gauge de requisições em andamento, métricas de runtime do Go) |
-| Logs estruturados | JSON com `log/slog` (método, rota, status, duração) |
-| Graceful shutdown | Ao receber `SIGTERM`, sai do "ready", termina as requisições em andamento e encerra |
-| Alertas | Regras do Prometheus para taxa de erro, latência p95 e serviço fora do ar |
-| Container | Build multi-stage e imagem final distroless rodando como usuário não-root |
+| Liveness probe | `GET /healthz`: the process is alive |
+| Readiness probe | `GET /readyz`: returns 503 during startup and shutdown |
+| Metrics | `GET /metrics` in Prometheus format (request counter, latency histogram, in-flight gauge, Go runtime metrics) |
+| Structured logs | JSON via `log/slog` (method, route, status, duration) |
+| Graceful shutdown | On `SIGTERM` it stops being "ready", drains in-flight requests and exits |
+| Alerting | Prometheus rules for error rate, p95 latency and service down |
+| Container | Multi-stage build and a distroless final image running as non-root |
 
-O endpoint `GET /api/work` simula trabalho com latência aleatória e uma taxa de erro
-configurável (`FAIL_RATE`), para que as métricas e os alertas tenham dados para mostrar.
+The `GET /api/work` endpoint simulates work with random latency and a configurable
+error rate (`FAIL_RATE`), so the metrics and alerts have data to show.
 
-## Rodando localmente
+## Running locally
 
 ```bash
 go run .
@@ -27,42 +27,42 @@ curl localhost:8080/api/work
 curl localhost:8080/metrics | grep http_requests_total
 ```
 
-## Rodando com Prometheus
+## Running with Prometheus
 
 ```bash
 docker compose up --build
 ```
 
 - App: http://localhost:8080
-- Prometheus: http://localhost:9090 (veja a aba **Alerts**)
+- Prometheus: http://localhost:9090 (see the **Alerts** tab)
 
-Gerando tráfego para ver as métricas:
+Generate some traffic to see the metrics:
 
 ```bash
 for i in $(seq 200); do curl -s localhost:8080/api/work > /dev/null; done
 ```
 
-Algumas consultas PromQL úteis:
+Useful PromQL queries:
 
 ```promql
-# requisições por segundo
+# requests per second
 sum(rate(http_requests_total[1m]))
 
-# taxa de erro
+# error rate
 sum(rate(http_requests_total{status=~"5.."}[1m])) / sum(rate(http_requests_total[1m]))
 
-# latência p95
+# p95 latency
 histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[1m])))
 ```
 
-## Variáveis de ambiente
+## Environment variables
 
-| Variável | Padrão | Descrição |
+| Variable | Default | Description |
 |---|---|---|
-| `PORT` | `8080` | Porta HTTP |
-| `FAIL_RATE` | `0.05` | Probabilidade (0 a 1) de `/api/work` retornar 500 |
+| `PORT` | `8080` | HTTP port |
+| `FAIL_RATE` | `0.05` | Probability (0 to 1) that `/api/work` returns 500 |
 
-## Testes
+## Tests
 
 ```bash
 go test -race ./...
